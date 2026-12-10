@@ -1,0 +1,12 @@
+<robot name="ball">
+
+  <!-- Bottom of the ball (resting on the ground), normal pointing down out of the ball -->
+  <planar_surface name="Bottom" link="ball">
+    <origin xyz="0 0 -0.035" rpy="3.14159265 0 0" />
+    <points>
+      <point xy="0.0 0.0" />
+    </points>
+    <material name="plastic" />
+  </planar_surface>
+
+</robot>

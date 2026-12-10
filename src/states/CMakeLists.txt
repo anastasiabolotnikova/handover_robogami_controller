@@ -1,0 +1,8 @@
+add_fsm_state_simple(RobogamiReach)
+# Uses HandoverRobogamiController's ball and module accessors
+target_link_libraries(RobogamiReach PUBLIC HandoverRobogamiController)
+
+add_fsm_state_simple(HumanReach)
+target_link_libraries(HumanReach PUBLIC HandoverRobogamiController)
+
+add_fsm_data_directory(data)

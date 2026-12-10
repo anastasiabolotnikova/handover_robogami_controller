@@ -1,0 +1,185 @@
+# A B-M-S robogami arm on the outer side of the human's left shin picks a ball up from the ground and hands it
+# over to the human's left hand. Only the arm moves.
+Managed: false
+StepByStep: false
+# The last state keeps running (and holding the arm) after it is done
+IdleKeepState: true
+StatesLibraries:
+- "@MC_STATES_DEFAULT_RUNTIME_INSTALL_PREFIX@"
+- "@MC_STATES_RUNTIME_INSTALL_PREFIX@"
+StatesFiles:
+- "@MC_STATES_DEFAULT_RUNTIME_INSTALL_PREFIX@/data"
+- "@MC_STATES_RUNTIME_INSTALL_PREFIX@/data"
+VerboseStateFactory: false
+
+# The main robot is the human with arms and legs, set in the GLOBAL mc_rtc.yaml; env loads it fixed in the world:
+#   MainRobot: [env, "<torso_description share path>", torso_arms_legs]
+# Don't rename it (MainRobot: name: ...): mc_rtc then looks the robot up by its module name and fails at start.
+
+ball: ball
+ballModule: [object, "@BALL_DESCRIPTION_PATH@", ball]
+ballRadius: 0.035 # m, as description/urdf/ball.urdf
+
+# Human: standing (soles on the ground, z = 0), arms hanging down. It does not move (humanFixed: zero joint
+# velocity bounds).
+humanInitialPosition: [0.0, 0.0, 0.0] # x, y; z is set so that the soles (groundSurfaces) are on the ground
+humanInitialRPY: [0.0, 0.0, 0.0]
+groundSurfaces: [LeftFoot, RightFoot]
+humanPosture:
+  LArm_0: [-1.4]
+  RArm_0: [1.4]
+humanFixed: true
+
+# Arm, base to tip, mounted on mountSurface (torso_arms_legs: outer side of the left lower leg). The mount is
+# shifted along the shin so that the workspace's lowest point is groundClearance above the ground. The workspace is
+# mc_robogami's (<mc_robogami/workspace.h>), the case for the arm base's gravity direction on this mount (x_up).
+modules: [big, medium, small]
+# Arm start posture: mc_robogami's named posture for every module (compact, middle, stretched; <mc_robogami/
+# robogami_postures.h>), empty for the robot modules' default stance. compact keeps a long arm within the torque limit
+# at the start (4 modules: default stance 37 % of stall, compact 20 %).
+initialPosture: compact
+eeFrame: topCenter
+mountSurface: LeftShinSide
+groundClearance: 0.05 # m
+# Workspace boundary in the GUI; directory: empty for mc_robogami's install folder. arm: a named arm of mc_robogami's
+# workspaces.yaml (empty: the one for modules). B-M-S-yaw60: the medium module turned 60 deg on the big one (11 % more
+# volume); the modules are stacked with the workspace's yaw unless connectionYawDeg (deg per connection) is given
+workspace:
+  show: true
+  color: [0.2, 0.6, 1.0, 0.25]
+  directory: ""
+  arm: B-M-S-yaw60
+# A shape fitted to that workspace in the GUI as well (workspace_robogami_controller: scripts/fit_shapes.py; the
+# workspace case's fit, else the geometric one). kind: superellipsoid_3lobed, superellipsoid, ellipsoid(_3lobed),
+# half_ellipsoid(_3lobed)
+workspaceShape:
+  show: true
+  kind: superellipsoid_3lobed
+  file: "@WORKSPACE_SHAPES_FILE@"
+  color: [1.0, 0.45, 0.1, 0.3]
+# Ball on the ground under the lowest point (plus this offset in the ground plane, m)
+ballOffset: [0.0, 0.0]
+
+# Collision avoidance between every module and the human's legs and left hand (only the arm moves). The first
+# module is mounted on the shin: that pair is skipped.
+robogamiBodies: [base, top, leg1, leg2, leg3, leg1top, leg2top, leg3top]
+humanBodies: [LShinLink, LAnkleLink, LLegLink, LHandLink, LForearmLink, LElbowLink, LArmLink, torso]
+collisionInteractionDistance: 0.03 # m, constraint starts acting
+collisionSecurityDistance: 0.01 # m, never closer
+# Carried ball against the human's hand: the ball stops this close to the hand
+ballHumanBodies: [LHandLink]
+ballInteractionDistance: 0.03
+ballSecurityDistance: 0.005
+
+constraints:
+- type: contact
+
+moduleKinematicsDamper: [0.1, 0.01, 0.5]
+
+# Motor torques: stallTorqueFraction of the stall torque (URDF effort), passive joints not actuated, structural
+# contacts transmitting a full wrench. The ball's weight is not part of the model (30 g).
+#   mode: monitor     static motor torques of the current pose computed each step, logged, shown and warned about
+#                     above the limit, not limited (fast: about 2.5 ms per step)
+#   mode: constraint  motor torques limited in the QP (as pbvs_robogami_controller): contact forces become QP
+#                     variables, about 35 ms per step; damper, velocityPercent, passiveTorqueLimit, rigidSurfaces and
+#                     rigidSurfaceRadius apply to this mode only
+#   enabled: false    no torques (joint limits only; the geometric workspace)
+dynamics:
+  enabled: true
+  mode: monitor
+  motors: [l1, l2, l3]
+  stallTorqueFraction: 0.3
+  passiveTorqueLimit: 0.0
+  rigidSurfaces: [Base, Top, Leg2, Leg3, TopLeg2, TopLeg3]
+  rigidSurfaceRadius: 0.01
+  damper: [0.1, 0.01, 0.5]
+  velocityPercent: 0.5
+
+modulePostureStiffness: 0.5
+modulePostureWeight: 0.1
+moduleJointWeights:
+  x_l1rotx: 0.001
+  x_l1roty: 0.001
+  x_l1top: 0.001
+  x_l2rotx: 0.001
+  x_l2roty: 0.001
+  x_l2top: 0.001
+  x_l3rotx: 0.001
+  x_l3roty: 0.001
+  x_l3top: 0.001
+  l1topBase: 0.001
+  l2TopMove: 0.001
+  l3TopMove: 0.001
+
+states:
+  # End-effector above the ball. The end-effector's orientation is free (axis, axisWeight: off): near the bottom of
+  # the workspace it can't point straight down, and asking for it held the arm 12 mm above the ball.
+  AboveBall:
+    base: RobogamiReach
+    controlled: ee
+    target: {from: ballStart, offset: [0.0, 0.0, 0.08]}
+    stiffness: 10.0
+    weight: 1000.0
+    timeout: 10.0
+  # Down onto the top of the ball, then grasp it (the ball is attached to the end-effector)
+  PickUp:
+    base: RobogamiReach
+    controlled: ee
+    target: {from: ballStart, offset: [0.0, 0.0, 0.035]} # = ballRadius: top of the ball
+    stiffness: 5.0
+    weight: 1000.0
+    timeout: 8.0
+    grasp: true
+    graspTolerance: 0.01
+  Lift:
+    base: RobogamiReach
+    controlled: ball
+    target: {from: ballStart, offset: [0.0, 0.0, 0.15]}
+    stiffness: 10.0
+    weight: 1000.0
+    timeout: 8.0
+  # Ball as close as possible to the left palm's center (LHandLink frame); the ball's collision constraint stops it
+  # ballSecurityDistance from the hand. Holds there.
+  Handover:
+    base: RobogamiReach
+    controlled: ball
+    target: {from: humanFrame, frame: LHandLink, offset: [0.016, 0.067, -0.012]}
+    stiffness: 10.0
+    weight: 1000.0
+    timeout: 15.0
+  # The human leans to the left and forward (waist: posture targets, and only these directions allowed) and reaches
+  # with its left arm to get its palm as close as it can to the ball the arm holds (touching it if it can). The legs
+  # stay fixed. Torso_0 < 0: to the left; Torso_1 > 0: forward (the human faces +x).
+  TouchBall:
+    base: HumanReach
+    joints: [Torso_0, Torso_1, Torso_2, LArm_0, LArm_1, LArm_2, LElbow, LForearm, LWrist_0, LWrist_1]
+    frame: LHandLink
+    offset: [0.016, 0.067, -0.012] # palm center, as Handover's target
+    stiffness: 3.0
+    weight: 1000.0
+    touchDistance: 0.002 # m, ball-hand security distance while touching
+    jointRanges: {Torso_0: [-0.65, 0.0], Torso_1: [0.0, 2.9]}
+    postureTarget: {Torso_0: -0.6, Torso_1: 0.9} # lean left and forward
+    postureJointWeights: {Torso_0: 1000.0, Torso_1: 1000.0, Torso_2: 50.0} # the lean holds against the hand task
+    selfCollisions:
+    - [LHandLink, LLegLink]
+    - [LForearmLink, LLegLink]
+    - [LHandLink, HipsLink]
+    - [LForearmLink, HipsLink]
+    - [LElbowLink, HipsLink]
+    selfInteractionDistance: 0.03
+    selfSecurityDistance: 0.01
+    timeout: 30.0
+  Missed:
+    base: Message
+    log: error
+    message: "The ball was not grasped"
+
+transitions:
+- [AboveBall, OK, PickUp, Auto]
+- [PickUp, OK, Lift, Auto]
+- [PickUp, Missed, Missed, Auto]
+- [Lift, OK, Handover, Auto]
+- [Handover, OK, TouchBall, Auto]
+
+init: AboveBall

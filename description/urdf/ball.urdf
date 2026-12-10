@@ -1,0 +1,27 @@
+<?xml version="1.0" ?>
+<!-- Ball: solid sphere, radius 0.035 m (7 cm diameter), 0.03 kg (a light foam ball), centered on the link origin -->
+<robot name="ball">
+	<link name="ball">
+		<inertial>
+			<origin xyz="0 0 0" rpy="0 0 0" />
+			<mass value="0.03"/>
+			<!-- solid sphere: 2 m r^2 / 5 -->
+			<inertia ixx="1.47e-05" ixy="0" ixz="0" iyy="1.47e-05" iyz="0" izz="1.47e-05" />
+		</inertial>
+		<visual>
+			<origin xyz="0 0 0" rpy="0 0 0" />
+			<geometry>
+				<sphere radius="0.035" />
+			</geometry>
+			<material name="Orange">
+				<color rgba="1.0 0.5 0.0 1.0" />
+			</material>
+		</visual>
+		<collision>
+			<origin xyz="0 0 0" rpy="0 0 0" />
+			<geometry>
+				<sphere radius="0.035" />
+			</geometry>
+		</collision>
+	</link>
+</robot>
