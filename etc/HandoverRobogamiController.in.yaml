@@ -13,7 +13,7 @@ StatesFiles:
 VerboseStateFactory: false
 
 # The main robot is the human with arms and legs, set in the GLOBAL mc_rtc.yaml; env loads it fixed in the world:
-#   MainRobot: [env, "<torso_description share path>", torso_arms_legs]
+#   MainRobot: [env, "<person_description share path>", male]
 # Don't rename it (MainRobot: name: ...): mc_rtc then looks the robot up by its module name and fails at start.
 
 ball: ball
@@ -29,8 +29,18 @@ humanPosture:
   LArm_0: [-1.4]
   RArm_0: [1.4]
 humanFixed: true
+# The human looks at the ball throughout: the head's forward axis (x) from the eyes toward the ball, moved by the
+# neck joints only (they are freed). Needs a human with a neck (HeadLink: person_description's male); skipped
+# with a warning otherwise.
+gaze:
+  enabled: true
+  body: HeadLink
+  eyes: [0.10, 0.0, 0.06] # m, between the eyes, in the head frame
+  joints: [Head_1, Head_2] # nod, turn (Head_0, the sideways tilt, stays still)
+  stiffness: 5.0
+  weight: 100.0
 
-# Arm, base to tip, mounted on mountSurface (torso_arms_legs: outer side of the left lower leg). The mount is
+# Arm, base to tip, mounted on mountSurface (male: outer side of the left lower leg). The mount is
 # shifted along the shin so that the workspace's lowest point is groundClearance above the ground. The workspace is
 # mc_robogami's (<mc_robogami/workspace.h>), the case for the arm base's gravity direction on this mount (x_up).
 modules: [big, medium, small]

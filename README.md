@@ -7,12 +7,14 @@ the ball with that hand.
 
 ## Setup
 
-- **Human:** `torso_arms_legs` from `torso_description`, fixed at the hips (waist joints `Torso_0` lateral, negative
+- **Human:** `male` from `person_description`, fixed at the hips (waist joints `Torso_0` lateral, negative
   to the left, `Torso_1` forward, `Torso_2` twist), standing with its soles on the ground (z = 0) and its arms hanging.
-  Its joint velocity bounds are zero until `TouchBall`, so the human doesn't move before that state.
+  Its joint velocity bounds are zero until `TouchBall`, so the human doesn't move before that state, except its neck.
+- **Gaze:** the human looks at the ball throughout (`gaze`): a vector orientation task points the head's forward axis
+  from its eyes (`HumanEyes` frame) at the ball, moving only the neck (`Head_1` nod, `Head_2` turn).
 - **Mount:** the arm sits on the shin surface `LeftShinSide`, shifted along the shin so that the lowest point of the
   arm's workspace is `groundClearance` (5 cm) above the ground. The shift is computed at start and logged. With B-M-S-yaw60
-  it is −4.0 cm (on `LeftShinSide` itself the lowest point would be 9 cm up; −5.3 cm for the unturned B-M-S).
+  it is −3.8 cm (on `LeftShinSide` itself the lowest point would be 8.8 cm up; −5.3 cm for the unturned B-M-S).
 - **Workspace:** mc_robogami's precomputed workspace of the arm (`<mc_robogami/workspace.h>`), named by
   `workspace.arm` (default `B-M-S-yaw60`; empty: the arm of `modules`). It uses the case for the arm base's gravity
   direction on this mount (`x_up`: base x axis up). Its lowest point sets the mount and the ball's position. The
@@ -69,15 +71,18 @@ The robogami has no gripper, so grasping attaches the ball to the end-effector w
 The global `mc_rtc.yaml` needs:
 
 ```yaml
-MainRobot: [env, <torso_description share path>, torso_arms_legs]
+MainRobot: [env, <person_description share path>, male]
 Enabled: HandoverRobogamiController
 ```
 
-`catkin_data_ws` must be rebuilt so that the installed `torso_description` has `torso_arms_legs` with the waist, and mc_robogami
-installed with its workspaces (`<mc_robogami/workspace.h>` with `Workspace::forArm`, `share/mc_robogami/workspaces`
-with `B-M-S-yaw60`). Don't rename the
-main robot (`MainRobot: name: ...` in the controller config): mc_rtc then fails at start ("No robot named
-torso_arms_legs").
+It needs `person_description`, mc_robogami (`find_package(mc_robogami)`, with its workspaces) and, for the GUI's
+workspace shape, `workspace_robogami_controller`'s installed `share/workspace_robogami_controller/workspace_shapes.json`
+(else its source next to this repo): the robogami superbuild builds them all. Don't rename the main robot
+(`MainRobot: name: ...` in the controller config): mc_rtc then fails at start ("No robot named male").
+
+`scripts/run_headless.sh OUT_DIR` runs the whole FSM headless from the build tree, without installing the controller
+or editing `mc_rtc.yaml`, and stops at the first QP failure (`grep "settled\|Completed" OUT_DIR/out.log`; options in
+the script's header).
 
 ## Limitations
 
@@ -86,6 +91,9 @@ torso_arms_legs").
   the human has to lean to touch it.
 - **Human reach:** kinematic only (no balance, no human joint torques). There are no torso-thigh collision pairs
   (they made the QP fail). Forward leans past about 1.5 rad gave QP failures.
+- **Gaze:** the neck's nod (`Head_1`, 0.85 rad down: a typical neck's) is reached in about 2 s: the head points
+  about 44° off the ball on the ground and 45-48° off in `TouchBall` (`gazeError` in the log; a person would look
+  further down with the eyes).
 - **Torques in monitor mode:** static only, and not enforced: a target the workspace puts within the torque limit
   is reachable, but nothing stops the arm from going above the limit on the way.
 - **Ball weight:** the ball's weight is not in the motor torques.

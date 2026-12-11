@@ -14,6 +14,7 @@
 #include <mc_solver/ContactConstraint.h>
 #include <mc_solver/KinematicsConstraint.h>
 #include <mc_tasks/PostureTask.h>
+#include <mc_tasks/VectorOrientationTask.h>
 
 #include <RBDyn/FV.h>
 #include <RBDyn/ID.h>
@@ -407,6 +408,50 @@ void HandoverRobogamiController::reset(const mc_control::ControllerResetData &)
       for(const auto & jw : jointWeights) { gui()->removeElement({"Tasks", postureTask->name(), "Target"}, jw.first); }
     }
   }
+  startGaze();
+}
+
+void HandoverRobogamiController::startGaze()
+{
+  auto gaze = config()("gaze", mc_rtc::Configuration{});
+  if(!gaze("enabled", false)) { return; }
+  auto & human = robot();
+  std::string body = gaze("body", std::string{"HeadLink"});
+  if(!human.hasBody(body))
+  {
+    mc_rtc::log::warning("HandoverRobogamiController: gaze disabled, the human has no {} body (a model without a neck)",
+                         body);
+    return;
+  }
+  Eigen::Vector3d eyes = gaze("eyes", Eigen::Vector3d{0.10, 0.0, 0.06});
+  std::vector<std::string> joints = gaze("joints", std::vector<std::string>{"Head_1", "Head_2"});
+  if(!human.hasFrame(GazeFrame)) { human.makeFrame(GazeFrame, human.frame(body), sva::PTransformd(eyes)); }
+  if(humanConstraint_) { freeHumanJoints(joints); } // humanFixed: let the neck move
+  gazeTask_ = std::make_shared<mc_tasks::VectorOrientationTask>(human.frame(GazeFrame), Eigen::Vector3d::UnitX(),
+                                                                gaze("stiffness", 5.0), gaze("weight", 100.0));
+  gazeTask_->name("HumanGaze");
+  gazeTask_->selectActiveJoints(joints);
+  updateGaze();
+  solver().addTask(gazeTask_);
+  logger().addLogEntry("gazeError", [this]() { return gazeError(); });
+  if(gui())
+  {
+    gui()->addElement({"Handover"}, mc_rtc::gui::Label("Gaze off the ball", [this]()
+                                                       { return fmt::format("{:.1f} deg", gazeError() * 180.0 / M_PI); }));
+  }
+}
+
+void HandoverRobogamiController::updateGaze()
+{
+  if(!gazeTask_) { return; }
+  Eigen::Vector3d d = robots().robot(ball_).posW().translation() - robot().frame(GazeFrame).position().translation();
+  if(d.norm() > 1e-6) { gazeTask_->targetVector(d.normalized()); }
+}
+
+double HandoverRobogamiController::gazeError() const
+{
+  if(!gazeTask_) { return 0.0; }
+  return std::acos(std::clamp(gazeTask_->actual().dot(gazeTask_->targetVector()), -1.0, 1.0));
 }
 
 bool HandoverRobogamiController::run()
@@ -415,6 +460,7 @@ bool HandoverRobogamiController::run()
   auto & ball = robots().robot(ball_);
   if(ballAttached_) { ball.posW(robots().robot(modules_.back()).frame(BallFrame).position()); }
   else { ball.posW(ballStart_); }
+  updateGaze();
   bool ok = mc_control::fsm::Controller::run();
   if(torqueMode_ != TorqueMode::Off) { updateStaticTorques(); }
   if(torqueMode_ != TorqueMode::Off)

@@ -6,6 +6,7 @@
 #include <mc_robogami/workspace.h>
 #include <mc_solver/DynamicsConstraint.h>
 #include <mc_solver/KinematicsConstraint.h>
+#include <mc_tasks/VectorOrientationTask.h>
 
 #include "api.h"
 
@@ -53,6 +54,12 @@ struct HandoverRobogamiController_DLLAPI HandoverRobogamiController : public mc_
    * dynamics.mode constraint, the static torques of the current pose with mode monitor */
   double maxTorqueStallRatio() const;
 
+  /** Angle (rad) between the human's gaze (the head's x axis) and the direction from its eyes to the ball (0 without
+   * gaze) */
+  double gazeError() const;
+  /** Eye frame on the human's head (gaze) */
+  static constexpr const char * GazeFrame = "HumanEyes";
+
 private:
   std::vector<std::string> modules_;
   std::vector<double> connectionYaw_; // deg, per module-to-module connection
@@ -75,6 +82,10 @@ private:
   std::vector<std::vector<double>> humanVl_, humanVu_;
   std::shared_ptr<mc_solver::KinematicsConstraint> humanConstraint_;
   double ballHandSecurity_ = 0.005;
+  /** The human looks at the ball (gaze): the head's x axis toward the ball, neck joints only */
+  std::shared_ptr<mc_tasks::VectorOrientationTask> gazeTask_;
+  void startGaze();
+  void updateGaze();
   /** Distance limits between the ball and the human's hand bodies, for this security distance */
   std::vector<mc_rbdyn::DistanceLimit> ballHandLimits(double security) const;
 

@@ -56,9 +56,9 @@ double HumanReach::handBallDistance(mc_control::fsm::Controller & ctl_) const
   auto & last = ctl.robots().robot(ctl.modules().back());
   auto & hand = human.convex(handConvex_);
   auto & ball = last.convex(HandoverRobogamiController::BallFrame);
-  sch::mc_rbdyn::transform(*hand.second, human.collisionTransform(handConvex_) * human.bodyPosW(hand.first));
+  sch::mc_rbdyn::transform(*hand.second, human.convexTransform(handConvex_) * human.bodyPosW(hand.first));
   sch::mc_rbdyn::transform(*ball.second,
-                      last.collisionTransform(HandoverRobogamiController::BallFrame) * last.bodyPosW(ball.first));
+                      last.convexTransform(HandoverRobogamiController::BallFrame) * last.bodyPosW(ball.first));
   sch::CD_Pair pair(hand.second.get(), ball.second.get());
   double d2 = pair.getDistance(); // squared, negative when penetrating
   return d2 >= 0 ? std::sqrt(d2) : -std::sqrt(-d2);
