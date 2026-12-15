@@ -89,7 +89,7 @@ private:
   /** Distance limits between the ball and the human's hand bodies, for this security distance */
   std::vector<mc_rbdyn::DistanceLimit> ballHandLimits(double security) const;
 
-  /** A shape fitted to the workspace (workspaceShape: workspace_robogami_controller's scripts/fit_shapes.py) in the
+  /** A shape fitted to the workspace (workspaceShape: mc_robogami's workspace/scripts/fit_shapes.py) in the
    * GUI, next to the workspace */
   void showWorkspaceShape();
 

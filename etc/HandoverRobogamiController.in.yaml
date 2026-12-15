@@ -12,8 +12,8 @@ StatesFiles:
 - "@MC_STATES_RUNTIME_INSTALL_PREFIX@/data"
 VerboseStateFactory: false
 
-# The main robot is the human with arms and legs, set in the GLOBAL mc_rtc.yaml; env loads it fixed in the world:
-#   MainRobot: [env, "<person_description share path>", male]
+# The main robot is the human with arms and legs, set in the GLOBAL mc_rtc.yaml; mc_person's fixed-base module:
+#   MainRobot: person_male_fixed
 # Don't rename it (MainRobot: name: ...): mc_rtc then looks the robot up by its module name and fails at start.
 
 ball: ball
@@ -59,13 +59,13 @@ workspace:
   color: [0.2, 0.6, 1.0, 0.25]
   directory: ""
   arm: B-M-S-yaw60
-# A shape fitted to that workspace in the GUI as well (workspace_robogami_controller: scripts/fit_shapes.py; the
-# workspace case's fit, else the geometric one). kind: superellipsoid_3lobed, superellipsoid, ellipsoid(_3lobed),
-# half_ellipsoid(_3lobed)
+# A shape fitted to that workspace in the GUI as well (mc_robogami: workspace/scripts/fit_shapes.py; the workspace
+# case's fit, else the geometric one). kind: superellipsoid_3lobed, superellipsoid, ellipsoid(_3lobed),
+# half_ellipsoid(_3lobed). file: empty for workspace_shapes.json in the workspace directory (as workspace.directory)
 workspaceShape:
   show: true
   kind: superellipsoid_3lobed
-  file: "@WORKSPACE_SHAPES_FILE@"
+  file: ""
   color: [1.0, 0.45, 0.1, 0.3]
 # Ball on the ground under the lowest point (plus this offset in the ground plane, m)
 ballOffset: [0.0, 0.0]

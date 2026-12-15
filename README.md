@@ -60,8 +60,8 @@ the hand-ball hull distance, `TouchBall_touchGap` the palm-center gap.
 
 The GUI (`Handover` category) shows the arm's workspace (`workspace` block), its lowest point and each state's
 target. It also shows a fitted shape of that workspace (`workspaceShape`, by default the three-lobed superellipsoid,
-IoU 0.93 for B-M-S-yaw60, 0.86 for B-M-S). The shape comes from `workspace_shapes.json` written by `workspace_robogami_controller`'s
-`scripts/fit_shapes.py` (CMake `WORKSPACE_SHAPES_FILE`).
+IoU 0.93 for B-M-S-yaw60, 0.86 for B-M-S). The shape comes from `workspace_shapes.json`, installed by mc_robogami with
+its workspaces (written by its `workspace/scripts/fit_shapes.py`; `workspaceShape.file` to use another one).
 
 The robogami has no gripper, so grasping attaches the ball to the end-effector where it is, as the cup in
 `pbvs_robogami_controller`. The ball then becomes a frame (`ball`) and a collision sphere on the last module.
@@ -71,13 +71,12 @@ The robogami has no gripper, so grasping attaches the ball to the end-effector w
 The global `mc_rtc.yaml` needs:
 
 ```yaml
-MainRobot: [env, <person_description share path>, male]
+MainRobot: person_male_fixed
 Enabled: HandoverRobogamiController
 ```
 
-It needs `person_description`, mc_robogami (`find_package(mc_robogami)`, with its workspaces) and, for the GUI's
-workspace shape, `workspace_robogami_controller`'s installed `share/workspace_robogami_controller/workspace_shapes.json`
-(else its source next to this repo): the robogami superbuild builds them all. Don't rename the main robot
+It needs mc_person (`find_package(mc_person)`, the `person_*` robot modules), mc_robogami (`find_package(mc_robogami)`, with its workspaces and the
+shapes fitted to them): the robogami superbuild builds them all. Don't rename the main robot
 (`MainRobot: name: ...` in the controller config): mc_rtc then fails at start ("No robot named male").
 
 `scripts/run_headless.sh OUT_DIR` runs the whole FSM headless from the build tree, without installing the controller

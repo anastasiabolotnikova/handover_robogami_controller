@@ -630,6 +630,12 @@ void HandoverRobogamiController::showWorkspaceShape()
   auto cfg = config()("workspaceShape", mc_rtc::Configuration{});
   if(!gui() || !cfg("show", false)) { return; }
   std::string file = cfg("file", std::string{});
+  if(file.empty())
+  {
+    // Next to the workspaces (mc_robogami installs workspace_shapes.json with them)
+    std::string dir = config()("workspace", mc_rtc::Configuration{})("directory", std::string{});
+    file = (dir.empty() ? mc_robogami::Workspace::directory() : dir) + "/workspace_shapes.json";
+  }
   std::string kind = cfg("kind", std::string{"superellipsoid_3lobed"});
   auto skip = [&](const std::string & why)
   { mc_rtc::log::warning("HandoverRobogamiController: workspace shape not shown: {}", why); };
