@@ -18,6 +18,7 @@ void HumanReach::configure(const mc_rtc::Configuration & config)
   config("stiffness", stiffness_);
   config("weight", weight_);
   config("touchDistance", touchDistance_);
+  config("touchTolerance", touchTolerance_);
   config("postureJointWeights", postureJointWeights_);
   config("jointRanges", jointRanges_);
   if(config.has("postureTarget"))
@@ -131,7 +132,10 @@ bool HumanReach::run(mc_control::fsm::Controller & ctl_)
                  ? slowFor_ + ctl.timeStep
                  : 0.0;
   bool settled = slowFor_ >= settleTime_;
-  if(!settled && t_ < timeout_) { return false; }
+  bool touching = touchTolerance_ >= 0.0 && handBallDistance(ctl) < touchDistance_ + touchTolerance_;
+  touchedFor_ = (t_ > minTime_ && touching) ? touchedFor_ + ctl.timeStep : 0.0;
+  bool touched = touchedFor_ >= settleTime_;
+  if(!settled && !touched && t_ < timeout_) { return false; }
   done_ = true;
   // Hold the pose reached: the human's and the modules' posture targets at the current configurations (the tasks
   // stay while this state does)
@@ -143,7 +147,7 @@ bool HumanReach::run(mc_control::fsm::Controller & ctl_)
   mc_rtc::log::info("[{}] {} after {:.1f} s: hand {:.1f} mm from the ball (palm center {:.1f} mm from its surface); waist Torso_0 {:.1f} deg (lateral, "
                     "negative: to the left), Torso_1 {:.1f} deg (forward), Torso_2 {:.1f} deg (twist); max motor "
                     "torque {:.0f}% of stall",
-                    name(), settled ? "settled" : "timeout", t_, handBallDistance(ctl) * 1000.0, touchGap(ctl) * 1000.0,
+                    name(), settled ? "settled" : touched ? "touched" : "timeout", t_, handBallDistance(ctl) * 1000.0, touchGap(ctl) * 1000.0,
                     q("Torso_0") * 180.0 / M_PI,
                     q("Torso_1") * 180.0 / M_PI, q("Torso_2") * 180.0 / M_PI, ctl.maxTorqueStallRatio() * 100.0);
   output("OK");

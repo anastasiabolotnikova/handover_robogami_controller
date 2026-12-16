@@ -23,7 +23,10 @@
  *   forward or twist
  * - selfCollisions: [[body, body], ...] human-human pairs kept selfSecurityDistance apart (hand against leg, ...)
  *
- * Output "OK" once the hand and the freed joints settle (or at timeout); the human's and the modules' posture targets
+ * - touchTolerance: m; if set (>= 0), the state also ends once the hand-ball distance stays within touchDistance +
+ *   touchTolerance for settleTime (the hand is on the ball; the waist may still creep)
+ *
+ * Output "OK" once the hand and the freed joints settle, or the hand touches (touchTolerance), or at timeout; the human's and the modules' posture targets
  * are then set to the pose reached, and the tasks stay until teardown, so a last state holds the pose. */
 struct HumanReach : mc_control::fsm::State
 {
@@ -40,6 +43,8 @@ private:
   double stiffness_ = 5.0;
   double weight_ = 1000.0;
   double touchDistance_ = 0.002;
+  double touchTolerance_ = -1.0;
+  double touchedFor_ = 0.0;
   std::map<std::string, double> postureJointWeights_;
   std::map<std::string, std::array<double, 2>> jointRanges_;
   std::map<std::string, std::vector<double>> postureTarget_;

@@ -40,6 +40,10 @@ struct HandoverRobogamiController_DLLAPI HandoverRobogamiController : public mc_
    * and a collision sphere kept away from the human's hand) */
   void attachBall();
   bool ballAttached() const { return ballAttached_; }
+  /** The human takes the ball: it moves with this human frame (e.g. LHandLink) from where it is now, the arm lets go
+   * (the ball-hand collision limits go) */
+  void giveBallToHuman(const std::string & frame);
+  bool ballInHand() const { return ballInHand_; }
   /** Frame of the carried ball on the last module (after attachBall) */
   static constexpr const char * BallFrame = "ball";
 
@@ -57,6 +61,8 @@ struct HandoverRobogamiController_DLLAPI HandoverRobogamiController : public mc_
   /** Angle (rad) between the human's gaze (the head's x axis) and the direction from its eyes to the ball (0 without
    * gaze) */
   double gazeError() const;
+  /** The human stops looking at the ball (the gaze task goes; the neck stays free) */
+  void stopGaze();
   /** Eye frame on the human's head (gaze) */
   static constexpr const char * GazeFrame = "HumanEyes";
 
@@ -72,6 +78,7 @@ private:
   double ballRadius_ = 0.035;
   sva::PTransformd ballStart_ = sva::PTransformd::Identity();
   bool ballAttached_ = false;
+  bool ballInHand_ = false;
   double groundZ_ = 0.0;
   /** mc_robogami's workspace of the arm, the case for this mount and its lowest point in the arm base frame */
   std::shared_ptr<const mc_robogami::Workspace> workspace_;

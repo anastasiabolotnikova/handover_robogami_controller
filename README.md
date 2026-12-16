@@ -1,9 +1,8 @@
 # handover_robogami_controller
 
-A B-M-S robogami arm worn on the outer side of a standing human's left shin, its medium module turned 60° on the big
-one (mc_robogami's arm `B-M-S-yaw60`: 11 % more workspace than B-M-S). It picks a small ball up from the
-ground and brings it as close as possible to the human's left hand. Then the human leans left and forward and touches
-the ball with that hand.
+A B-M-S robogami arm (big, medium and small module, stacked unturned) worn on the outer side of a standing human's left
+shin. It picks a small ball up from the ground and brings it as close as possible to the human's left hand. Then the
+human leans left and forward, takes the ball in that hand and straightens up.
 
 ## Setup
 
@@ -13,16 +12,18 @@ the ball with that hand.
 - **Gaze:** the human looks at the ball throughout (`gaze`): a vector orientation task points the head's forward axis
   from its eyes (`HumanEyes` frame) at the ball, moving only the neck (`Head_1` nod, `Head_2` turn).
 - **Mount:** the arm sits on the shin surface `LeftShinSide`, shifted along the shin so that the lowest point of the
-  arm's workspace is `groundClearance` (5 cm) above the ground. The shift is computed at start and logged. With B-M-S-yaw60
-  it is −3.8 cm (on `LeftShinSide` itself the lowest point would be 8.8 cm up; −5.3 cm for the unturned B-M-S).
+  arm's workspace is `groundClearance` (5 cm) above the ground. The shift is computed at start and logged. With B-M-S
+  it is −5.1 cm (−3.8 cm with `B-M-S-yaw60`, the medium module turned 60° on the big one). `mountOffset` (default
+  0) moves the mount out along the surface's normal, e.g. so that the base plate stays out of the leg mesh.
 - **Workspace:** mc_robogami's precomputed workspace of the arm (`<mc_robogami/workspace.h>`), named by
-  `workspace.arm` (default `B-M-S-yaw60`; empty: the arm of `modules`). It uses the case for the arm base's gravity
-  direction on this mount (`x_up`: base x axis up). Its lowest point sets the mount and the ball's position. The
-  modules are stacked with the workspace's yaw unless `connectionYawDeg` (deg per connection) overrides it.
-  The controller warns if the workspace was made for another torque limit than `dynamics`.
+  `workspace.arm` (default `B-M-S`; `B-M-S-yaw60` for the turned arm, 11 % more workspace; empty: the arm of
+  `modules`). It uses the case for the arm base's gravity direction on this mount (`x_up`: base x axis up). Its lowest
+  point sets the mount and the ball's position. The modules are stacked with the workspace's yaw unless
+  `connectionYawDeg` (deg per connection) overrides it. The controller warns if the workspace was made for another
+  torque limit than `dynamics`.
 - **Start posture:** `initialPosture` (default `compact`) puts every module in mc_robogami's named posture
-  (`<mc_robogami/robogami_postures.h>`: compact, middle, stretched) before the arm is mounted; empty keeps the robot
-  modules' default stance. From the default stance a 4-module arm (B-M-M-S) starts at 37 % of stall on the first
+  (`<mc_robogami/robogami_postures.h>`: compact, mid-compact, middle, mid-stretched, stretched) before the arm is
+  mounted; empty keeps the robot modules' default stance. From the default stance a 4-module arm (B-M-M-S) starts at 37 % of stall on the first
   module's motor l1, above the 30 % limit; from compact it starts at 20 %.
 - **Ball:** `description/` (7 cm diameter, 30 g). It lies on the ground directly under the workspace's lowest point,
   so its top is 2 cm inside the workspace.
@@ -54,13 +55,20 @@ instances:
 arm holds the ball still. The ball-hand collision constraint (`touchDistance`, 2 mm) stops the hand on the ball.
 `jointRanges` lets the waist bend only left and forward, and `postureTarget`/`postureJointWeights` ask for a lean of
 −0.6 rad lateral and 0.9 rad forward. Self-collision pairs keep the hand and forearm off the left thigh and the hips.
-It settles after about 7 s with the hand 2 mm from the ball and the waist at −35° lateral and 51° forward. The palm
-center stays 95 mm from the ball (the fingers touch first). Then it holds the pose. `TouchBall_handBallDistance` logs
+It ends once the hand stays within `touchTolerance` (0.5 mm) of the touch distance, after about 4.3 s, with the
+hand 2 mm from the ball and the waist at −33° lateral and 48° forward (without `touchTolerance` it waits until the
+waist stops creeping, about 7 s). The palm center stays 96 mm from the ball (the fingers touch first). Then it holds
+the pose. `TouchBall_handBallDistance` logs
 the hand-ball hull distance, `TouchBall_touchGap` the palm-center gap.
+
+`TakeBall` (`HumanTakeBall`) gives the ball to the human: from then on it moves with `LHandLink`, and the arm lets go
+(the ball-hand collision limits go). `StandUp` (`HumanPosture`) then stops the gaze and brings the waist and the neck
+back to straight (`posture`: all `Torso_*` and `Head_*` at 0) while the left arm keeps its pose. It settles after
+about 4 s, within 2° of the targets.
 
 The GUI (`Handover` category) shows the arm's workspace (`workspace` block), its lowest point and each state's
 target. It also shows a fitted shape of that workspace (`workspaceShape`, by default the three-lobed superellipsoid,
-IoU 0.93 for B-M-S-yaw60, 0.86 for B-M-S). The shape comes from `workspace_shapes.json`, installed by mc_robogami with
+IoU 0.86 for B-M-S, 0.93 for B-M-S-yaw60). The shape comes from `workspace_shapes.json`, installed by mc_robogami with
 its workspaces (written by its `workspace/scripts/fit_shapes.py`; `workspaceShape.file` to use another one).
 
 The robogami has no gripper, so grasping attaches the ball to the end-effector where it is, as the cup in

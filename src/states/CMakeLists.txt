@@ -6,3 +6,9 @@ add_fsm_state_simple(HumanReach)
 target_link_libraries(HumanReach PUBLIC HandoverRobogamiController)
 
 add_fsm_data_directory(data)
+
+add_fsm_state_simple(HumanTakeBall)
+target_link_libraries(HumanTakeBall PUBLIC HandoverRobogamiController)
+
+add_fsm_state_simple(HumanPosture)
+target_link_libraries(HumanPosture PUBLIC HandoverRobogamiController)

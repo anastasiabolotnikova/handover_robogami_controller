@@ -222,6 +222,9 @@ void HandoverRobogamiController::makeMount(const mc_rtc::Configuration & config)
   auto & human = robot();
   std::string source = config("mountSurface", std::string{"LeftShinSide"});
   double clearance = config("groundClearance", 0.05);
+  // mountOffset: the mount moved out along the surface's normal (z), away from the leg (e.g. so that the base plate
+  // stays out of a leg mesh that bulges past the surface point)
+  double offset = config("mountOffset", 0.0);
   human.forwardKinematics();
   auto & first = robots().robot(modules_.front());
   // Pose of the first module's base when its Base surface is on a surface at X_0_s (as placed in reset)
@@ -230,7 +233,7 @@ void HandoverRobogamiController::makeMount(const mc_rtc::Configuration & config)
     const auto & base = first.surface("Base");
     return first.X_b1_b2(base.bodyName(), "base") * base.X_b_s().inv() * X_0_s;
   };
-  sva::PTransformd X_0_s = human.surface(source).X_0_s(human);
+  sva::PTransformd X_0_s = sva::PTransformd(Eigen::Vector3d(0.0, 0.0, offset)) * human.surface(source).X_0_s(human);
 
   // mc_robogami's workspace of this arm, for the gravity direction in the arm base frame on this mount (sva rotations
   // map world to local coordinates); the geometric one without torque limits
@@ -287,11 +290,11 @@ void HandoverRobogamiController::makeMount(const mc_rtc::Configuration & config)
   double shift = (clearance - before) / surfaceX.z();
   mountSurface_ = source + "Mount";
   auto & mount = human.copySurface(source, mountSurface_);
-  mount.X_b_s(sva::PTransformd(Eigen::Vector3d(shift, 0.0, 0.0)) * mount.X_b_s());
+  mount.X_b_s(sva::PTransformd(Eigen::Vector3d(shift, 0.0, offset)) * mount.X_b_s());
   double after = lowestHeight(mount.X_0_s(human));
-  mc_rtc::log::info("HandoverRobogamiController: arm mounted on {} shifted {:+.1f} cm along the shin: lowest workspace "
-                    "point {:.1f} cm above the ground (on {} itself: {:.1f} cm)",
-                    mountSurface_, shift * 100.0, after * 100.0, source, before * 100.0);
+  mc_rtc::log::info("HandoverRobogamiController: arm mounted on {} shifted {:+.1f} cm along the shin and {:+.1f} cm "
+                    "out of it: lowest workspace point {:.1f} cm above the ground (unshifted: {:.1f} cm)",
+                    mountSurface_, shift * 100.0, offset * 100.0, after * 100.0, before * 100.0);
 }
 
 void HandoverRobogamiController::reset(const mc_control::ControllerResetData &)
@@ -321,10 +324,10 @@ void HandoverRobogamiController::reset(const mc_control::ControllerResetData &)
     sva::PTransformd X_b_r2 = topRobot.X_b1_b2(topRobot.surface(topSurface).bodyName(), "base");
     topRobot.posW(X_b_r2 * X_s2_b * X_0_s1);
   };
-  // Arm start posture: mc_robogami's named posture ("compact", "middle" or "stretched", every module straight with
-  // its three motors at the same angle) for every module; empty: the robot modules' default stance. The default
-  // stance of a long arm sticking out sideways from the shin can load the first module's motors above the torque
-  // limit (4 modules: 37 % of stall); compact keeps the arm short.
+  // Arm start posture: mc_robogami's named posture ("compact", "mid-compact", "middle", "mid-stretched" or
+  // "stretched", every module straight with its three motors at the same angle) for every module; empty: the robot
+  // modules' default stance. The default stance of a long arm sticking out sideways from the shin can load the first
+  // module's motors above the torque limit (4 modules: 37 % of stall); compact keeps the arm short.
   std::string initialPosture = config()("initialPosture", std::string{});
   if(!initialPosture.empty())
   {
@@ -448,6 +451,13 @@ void HandoverRobogamiController::updateGaze()
   if(d.norm() > 1e-6) { gazeTask_->targetVector(d.normalized()); }
 }
 
+void HandoverRobogamiController::stopGaze()
+{
+  if(!gazeTask_) { return; }
+  solver().removeTask(gazeTask_);
+  gazeTask_.reset();
+}
+
 double HandoverRobogamiController::gazeError() const
 {
   if(!gazeTask_) { return 0.0; }
@@ -458,7 +468,8 @@ bool HandoverRobogamiController::run()
 {
   // The ball lies on the ground until attached, then moves with the end-effector
   auto & ball = robots().robot(ball_);
-  if(ballAttached_) { ball.posW(robots().robot(modules_.back()).frame(BallFrame).position()); }
+  if(ballInHand_) { ball.posW(robot().frame(BallFrame).position()); }
+  else if(ballAttached_) { ball.posW(robots().robot(modules_.back()).frame(BallFrame).position()); }
   else { ball.posW(ballStart_); }
   updateGaze();
   bool ok = mc_control::fsm::Controller::run();
@@ -580,6 +591,21 @@ void HandoverRobogamiController::attachBall()
   }
   ballAttached_ = true;
   mc_rtc::log::success("HandoverRobogamiController: ball attached to {}::{}", last.name(), eeFrame_);
+}
+
+void HandoverRobogamiController::giveBallToHuman(const std::string & frame)
+{
+  if(ballInHand_) { return; }
+  auto & human = robot();
+  if(!human.hasFrame(frame)) { mc_rtc::log::error_and_throw("HandoverRobogamiController: the human has no frame {}", frame); }
+  auto & hand = human.frame(frame);
+  sva::PTransformd X_hand_ball = robots().robot(ball_).posW() * hand.position().inv();
+  if(human.hasFrame(BallFrame)) { human.frame(BallFrame).X_p_f(X_hand_ball); }
+  else { human.makeFrame(BallFrame, hand, X_hand_ball); }
+  if(ballAttached_) { removeDistanceLimits(modules_.back(), human.name(), ballHandLimits(ballHandSecurity_)); }
+  ballAttached_ = false;
+  ballInHand_ = true;
+  mc_rtc::log::success("HandoverRobogamiController: the human holds the ball ({}), the arm let go", frame);
 }
 
 std::vector<mc_rbdyn::DistanceLimit> HandoverRobogamiController::ballHandLimits(double security) const

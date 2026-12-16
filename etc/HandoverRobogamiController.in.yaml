@@ -44,21 +44,23 @@ gaze:
 # shifted along the shin so that the workspace's lowest point is groundClearance above the ground. The workspace is
 # mc_robogami's (<mc_robogami/workspace.h>), the case for the arm base's gravity direction on this mount (x_up).
 modules: [big, medium, small]
-# Arm start posture: mc_robogami's named posture for every module (compact, middle, stretched; <mc_robogami/
-# robogami_postures.h>), empty for the robot modules' default stance. compact keeps a long arm within the torque limit
+# Arm start posture: mc_robogami's named posture for every module (compact, mid-compact, middle, mid-stretched,
+# stretched; <mc_robogami/robogami_postures.h>), empty for the robot modules' default stance. compact keeps a long arm within the torque limit
 # at the start (4 modules: default stance 37 % of stall, compact 20 %).
 initialPosture: compact
 eeFrame: topCenter
 mountSurface: LeftShinSide
 groundClearance: 0.05 # m
+mountOffset: 0.0 # m, the mount moved out along the surface's normal, away from the leg (base plate off the leg mesh)
 # Workspace boundary in the GUI; directory: empty for mc_robogami's install folder. arm: a named arm of mc_robogami's
-# workspaces.yaml (empty: the one for modules). B-M-S-yaw60: the medium module turned 60 deg on the big one (11 % more
-# volume); the modules are stacked with the workspace's yaw unless connectionYawDeg (deg per connection) is given
+# workspaces.yaml (empty: the one for modules). B-M-S: modules stacked unturned; B-M-S-yaw60: the medium module turned
+# 60 deg on the big one (11 % more volume). The modules are stacked with the workspace's yaw unless connectionYawDeg
+# (deg per connection) is given
 workspace:
   show: true
   color: [0.2, 0.6, 1.0, 0.25]
   directory: ""
-  arm: B-M-S-yaw60
+  arm: B-M-S
 # A shape fitted to that workspace in the GUI as well (mc_robogami: workspace/scripts/fit_shapes.py; the workspace
 # case's fit, else the geometric one). kind: superellipsoid_3lobed, superellipsoid, ellipsoid(_3lobed),
 # half_ellipsoid(_3lobed). file: empty for workspace_shapes.json in the workspace directory (as workspace.directory)
@@ -168,6 +170,7 @@ states:
     stiffness: 3.0
     weight: 1000.0
     touchDistance: 0.002 # m, ball-hand security distance while touching
+    touchTolerance: 0.0005 # m, done once the hand is within touchDistance + this of the ball (for settleTime)
     jointRanges: {Torso_0: [-0.65, 0.0], Torso_1: [0.0, 2.9]}
     postureTarget: {Torso_0: -0.6, Torso_1: 0.9} # lean left and forward
     postureJointWeights: {Torso_0: 1000.0, Torso_1: 1000.0, Torso_2: 50.0} # the lean holds against the hand task
@@ -180,6 +183,17 @@ states:
     selfInteractionDistance: 0.03
     selfSecurityDistance: 0.01
     timeout: 30.0
+  # The human takes the ball: it moves with the left hand from now on, the arm lets go
+  TakeBall:
+    base: HumanTakeBall
+    frame: LHandLink
+    duration: 0.2
+  # The human straightens up with the ball: torso and head straight (the gaze stops), the left arm keeps its pose
+  StandUp:
+    base: HumanPosture
+    posture: {Torso_0: 0.0, Torso_1: 0.0, Torso_2: 0.0, Head_0: 0.0, Head_1: 0.0, Head_2: 0.0}
+    stiffness: 5.0
+    timeout: 15.0
   Missed:
     base: Message
     log: error
@@ -191,5 +205,7 @@ transitions:
 - [PickUp, Missed, Missed, Auto]
 - [Lift, OK, Handover, Auto]
 - [Handover, OK, TouchBall, Auto]
+- [TouchBall, OK, TakeBall, Auto]
+- [TakeBall, OK, StandUp, Auto]
 
 init: AboveBall
